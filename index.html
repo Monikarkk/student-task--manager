@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Student Task Manager — Progress Tracker</title>
+  <style>
+    :root{
+      --bg:#0f172a;          /* slate-900 */
+      --panel:#111827;       /* gray-900 */
+      --panel-2:#1f2937;     /* gray-800 */
+      --text:#e5e7eb;        /* gray-200 */
+      --muted:#94a3b8;       /* slate-400 */
+      --primary:#6366f1;     /* indigo-500 */
+      --primary-2:#818cf8;   /* indigo-400 */
+      --success:#10b981;     /* emerald-500 */
+      --warn:#f59e0b;        /* amber-500 */
+      --info:#3b82f6;        /* blue-500 */
+      --danger:#ef4444;      /* red-500 */
+      --card:#0b1220;
+      --radius:20px;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Ubuntu,Arial,sans-serif;background:linear-gradient(135deg,#0b1020 0%,#111827 100%);color:var(--text);}
+
+    header{
+      position:sticky;top:0;z-index:10;backdrop-filter:blur(8px);
+      background:linear-gradient(180deg,rgba(17,24,39,.95),rgba(17,24,39,.65));
+      border-bottom:1px solid rgba(148,163,184,.2);
+    }
+    .shell{max-width:1100px;margin:auto;padding:24px}
+
+    .title{
+      display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap
+    }
+    .title h1{margin:0;font-weight:800;letter-spacing:.2px}
+    .title .stats{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+
+    .kpi{background:var(--panel-2);border:1px solid rgba(148,163,184,.2);padding:12px 14px;border-radius:14px;display:flex;gap:10px;align-items:baseline}
+    .kpi b{font-size:20px}
+    .kpi small{color:var(--muted)}
+
+    .progress{margin-top:10px;height:14px;background:#0a0f1c;border-radius:999px;border:1px solid rgba(148,163,184,.25);overflow:hidden}
+    .progress .bar{height:100%;width:0;background:linear-gradient(90deg,var(--success),var(--primary));transition:width .35s ease}
+    .progress-label{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:8px}
+
+    .grid{
+      display:grid;gap:18px;margin-top:22px;grid-template-columns:1.1fr .9fr
+    }
+    @media (max-width: 980px){.grid{grid-template-columns:1fr}}
+
+    .panel{background:var(--panel);border:1px solid rgba(148,163,184,.18);border-radius:var(--radius);box-shadow:var(--shadow)}
+
+    /* Task Form */
+    form#task-form{padding:16px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .row-1{display:grid;grid-template-columns:1fr;gap:12px}
+    @media (max-width:700px){.row{grid-template-columns:1fr}}
+    label{display:block;font-size:13px;color:var(--muted);margin:6px 0}
+    input,textarea,select{width:100%;background:var(--card);color:var(--text);
+      border:1px solid rgba(148,163,184,.2);border-radius:12px;padding:12px 14px;
+      outline:none}
+    textarea{min-height:84px;resize:vertical}
+
+    .actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+    button{appearance:none;border:none;padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer}
+    .btn-primary{background:var(--primary);color:white}
+    .btn-muted{background:transparent;border:1px solid rgba(148,163,184,.3);color:var(--text)}
+
+    /* Toolbar */
+    .toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid rgba(148,163,184,.18)}
+    .toolbar .left, .toolbar .right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .pill{background:var(--panel-2);padding:8px 10px;border-radius:12px;border:1px solid rgba(148,163,184,.2)}
+    .view-toggle button{padding:8px 10px}
+    .view-toggle button[aria-pressed="true"]{background:var(--primary-2);color:#0b1020}
+
+    /* Task List */
+    .tasks{padding:12px 14px;display:grid;gap:12px}
+    .task{
+      background:var(--panel-2);border:1px solid rgba(148,163,184,.2);border-left:6px solid var(--primary);
+      border-radius:14px;padding:12px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center
+    }
+    .task .badge{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.15)}
+    .task h3{margin:0 0 6px 0;font-size:18px}
+    .muted{color:var(--muted);font-size:13px}
+    .task .right{display:flex;gap:8px;align-items:center}
+    .task select{padding:8px 10px;border-radius:10px}
+
+    .status-pending{border-left-color:var(--warn)}
+    .status-inprogress{border-left-color:var(--info)}
+    .status-completed{border-left-color:var(--success);opacity:.9}
+    .overdue{outline:2px dashed rgba(239,68,68,.6)}
+    .badge.overdue{border-color:rgba(239,68,68,.5)}
+
+    .empty{padding:28px;text-align:center;color:var(--muted)}
+
+    /* Calendar */
+    .calendar{padding:12px 14px}
+    .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+    .cal-dayname{font-size:12px;color:var(--muted);text-align:center}
+    .cal-cell{background:var(--panel-2);border:1px solid rgba(148,163,184,.2);border-radius:12px;padding:8px;min-height:90px;display:flex;flex-direction:column;gap:6px}
+    .cal-cell .date{font-size:12px;color:var(--muted)}
+    .dotrow{display:flex;gap:6px;flex-wrap:wrap}
+    .dot{width:8px;height:8px;border-radius:999px}
+    .dot.pending{background:var(--warn)}
+    .dot.inprogress{background:var(--info)}
+    .dot.completed{background:var(--success)}
+
+    footer{margin:30px auto 18px;color:var(--muted);text-align:center}
+    a{text-decoration:none;color:var(--primary-2)}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <div class="title">
+        <h1>🎒 Student Task Manager <span style="font-size:14px;color:var(--muted)">with Progress Tracker</span></h1>
+        <div class="stats">
+          <div class="kpi"><b id="kpi-total">0</b> <small>Total Tasks</small></div>
+          <div class="kpi"><b id="kpi-completed">0</b> <small>Completed</small></div>
+          <div class="kpi"><b id="kpi-due">0</b> <small>Due Today</small></div>
+        </div>
+      </div>
+      <div class="progress" aria-label="overall progress">
+        <div class="bar" id="progress-bar"></div>
+      </div>
+      <div class="progress-label"><span id="progress-text">0/0 tasks completed</span><span id="progress-percent">0%</span></div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="grid">
+      <!-- Left: Tasks -->
+      <section class="panel" aria-label="task list">
+        <div class="toolbar">
+          <div class="left">
+            <label class="pill" for="filter-status">Filter:
+              <select id="filter-status" aria-label="Filter by status">
+                <option value="all">All</option>
+                <option value="pending">Pending</option>
+                <option value="in-progress">In Progress</option>
+                <option value="completed">Completed</option>
+              </select>
+            </label>
+            <label class="pill" for="sort-by">Sort:
+              <select id="sort-by" aria-label="Sort tasks">
+                <option value="due-asc">Due date ↑</option>
+                <option value="due-desc">Due date ↓</option>
+                <option value="created-desc">Newest first</option>
+                <option value="created-asc">Oldest first</option>
+              </select>
+            </label>
+          </div>
+          <div class="right view-toggle" role="group" aria-label="toggle view">
+            <button id="btn-list" class="btn-muted" aria-pressed="true">List</button>
+            <button id="btn-calendar" class="btn-muted" aria-pressed="false">Calendar</button>
+          </div>
+        </div>
+        <div id="list-view" class="tasks" role="list"></div>
+        <div id="calendar-view" class="calendar" hidden>
+          <div class="cal-head">
+            <button class="btn-muted" id="prev-month" title="Previous month">◀</button>
+            <div id="cal-title"></div>
+            <button class="btn-muted" id="next-month" title="Next month">▶</button>
+          </div>
+          <div class="cal-grid" id="cal-grid"></div>
+        </div>
+      </section>
+
+      <!-- Right: Form -->
+      <aside class="panel" aria-label="task editor">
+        <form id="task-form" autocomplete="off">
+          <h2 id="form-title">Add Task</h2>
+          <input type="hidden" id="task-id" />
+          <div class="row">
+            <div>
+              <label for="title">Title</label>
+              <input id="title" placeholder="e.g., Math assignment 3" required />
+            </div>
+            <div>
+              <label for="deadline">Deadline</label>
+              <input id="deadline" type="date" required />
+            </div>
+          </div>
+          <div class="row-1">
+            <div>
+              <label for="description">Description</label>
+              <textarea id="description" placeholder="What needs to be done?"></textarea>
+            </div>
+            <div>
+              <label for="status">Status</label>
+              <select id="status">
+                <option value="pending">Pending</option>
+                <option value="in-progress">In Progress</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn-primary" id="save-btn">Save Task</button>
+            <button type="button" class="btn-muted" id="reset-btn">Reset</button>
+          </div>
+        </form>
+      </aside>
+    </div>
+    <footer>
+      Built with vanilla HTML/CSS/JS. Your tasks are saved in your browser (localStorage).
+    </footer>
+  </main>
+
+  <script>
+  // ===== Utility =====
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  const STORAGE_KEY = 'stm_tasks_v1';
+  const ALERT_FLAG = 'stm_overdue_alert_shown';
+
+  function todayISO(){
+    // Produce YYYY-MM-DD in local time
+    const d = new Date();
+    d.setHours(0,0,0,0);
+    return d.toISOString().slice(0,10);
+  }
+  function isOverdue(task){
+    if(!task.dueDate) return false;
+    const due = new Date(task.dueDate);
+    const now = new Date();
+    due.setHours(23,59,59,999); // overdue if day has fully passed
+    return due < now && task.status !== 'completed';
+  }
+  function isDueToday(task){
+    if(!task.dueDate) return false;
+    const d = new Date(task.dueDate); const n = new Date();
+    return d.getFullYear()===n.getFullYear() && d.getMonth()===n.getMonth() && d.getDate()===n.getDate();
+  }
+
+  // ===== State =====
+  let tasks = loadTasks();
+  let filters = { status: 'all', sort: 'due-asc' };
+  let calCursor = new Date(); // calendar month
+
+  function loadTasks(){
+    try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [] }catch{ return [] }
+  }
+  function saveTasks(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+
+  // ===== Rendering =====
+  function render(){
+    renderList();
+    renderProgress();
+    renderKPIs();
+    renderCalendar();
+    maybeAlertOverdue();
+  }
+
+  function renderKPIs(){
+    $('#kpi-total').textContent = tasks.length;
+    $('#kpi-completed').textContent = tasks.filter(t=>t.status==='completed').length;
+    $('#kpi-due').textContent = tasks.filter(isDueToday).length;
+  }
+
+  function renderProgress(){
+    const total = tasks.length;
+    const completed = tasks.filter(t=>t.status==='completed').length;
+    const pct = total? Math.round((completed/total)*100) : 0;
+    $('#progress-text').textContent = `${completed}/${total} tasks completed`;
+    $('#progress-percent').textContent = `${pct}%`;
+    $('#progress-bar').style.width = pct + '%';
+  }
+
+  function getFilteredSortedTasks(){
+    let list = [...tasks];
+    if(filters.status !== 'all'){
+      const map = { 'pending':'pending', 'in-progress':'in-progress', 'completed':'completed' };
+      list = list.filter(t=>t.status===map[filters.status]);
+    }
+    switch(filters.sort){
+      case 'due-asc': list.sort((a,b)=> (a.dueDate||'').localeCompare(b.dueDate||'')); break;
+      case 'due-desc': list.sort((a,b)=> (b.dueDate||'').localeCompare(a.dueDate||'')); break;
+      case 'created-desc': list.sort((a,b)=> b.createdAt - a.createdAt); break;
+      case 'created-asc': list.sort((a,b)=> a.createdAt - b.createdAt); break;
+    }
+    return list;
+  }
+
+  function statusClass(s){
+    return s==='completed' ? 'status-completed' : (s==='in-progress'?'status-inprogress':'status-pending');
+  }
+
+  function renderList(){
+    const root = $('#list-view');
+    root.innerHTML = '';
+    const list = getFilteredSortedTasks();
+    if(list.length===0){
+      root.innerHTML = `<div class="empty">No tasks here yet. Add some on the right ➡️</div>`;
+      return;
+    }
+    list.forEach(task=>{
+      const card = document.createElement('div');
+      card.className = `task ${statusClass(task.status)} ${isOverdue(task)?'overdue':''}`;
+      const due = task.dueDate ? new Date(task.dueDate).toLocaleDateString() : '—';
+      const overdueBadge = isOverdue(task) ? `<span class="badge overdue" title="Overdue" style="color:var(--danger)">⚠ Overdue</span>` : '';
+      const dueToday = isDueToday(task) ? `<span class="badge" style="color:var(--warn)">Due Today</span>` : '';
+
+      card.innerHTML = `
+        <div class="left">
+          <span class="badge" style="background:transparent;color:var(--muted)">#${task.id.slice(-4)}</span>
+        </div>
+        <div class="mid">
+          <h3>${escapeHtml(task.title)}</h3>
+          <div class="muted">${escapeHtml(task.description||'')}</div>
+          <div class="muted" style="margin-top:6px;display:flex;gap:8px;align-items:center">
+            <span>📅 ${due}</span>
+            ${overdueBadge}
+            ${dueToday}
+          </div>
+        </div>
+        <div class="right">
+          <label class="muted" style="display:flex;align-items:center;gap:6px">
+            <span class="hide-sm">Status</span>
+            <select data-action="status" data-id="${task.id}">
+              <option value="pending" ${task.status==='pending'?'selected':''}>Pending</option>
+              <option value="in-progress" ${task.status==='in-progress'?'selected':''}>In Progress</option>
+              <option value="completed" ${task.status==='completed'?'selected':''}>Completed</option>
+            </select>
+          </label>
+          <button class="btn-muted" title="Edit" data-action="edit" data-id="${task.id}">✏️</button>
+          <button class="btn-muted" title="Delete" data-action="delete" data-id="${task.id}">🗑️</button>
+        </div>
+      `;
+      root.appendChild(card);
+    });
+  }
+
+  // ===== Calendar =====
+  function startOfMonth(d){ const x = new Date(d); x.setDate(1); x.setHours(0,0,0,0); return x; }
+  function endOfMonth(d){ const x = new Date(d); x.setMonth(x.getMonth()+1); x.setDate(0); x.setHours(23,59,59,999); return x; }
+
+  function renderCalendar(){
+    const root = $('#calendar-view');
+    if(root.hasAttribute('hidden')) return; // only render when visible
+
+    const monthStart = startOfMonth(calCursor);
+    const monthEnd = endOfMonth(calCursor);
+
+    $('#cal-title').textContent = monthStart.toLocaleString(undefined,{month:'long', year:'numeric'});
+
+    const grid = $('#cal-grid');
+    grid.innerHTML = '';
+
+    const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    dayNames.forEach(n=>{
+      const dn = document.createElement('div');
+      dn.className='cal-dayname'; dn.textContent=n; grid.appendChild(dn);
+    });
+
+    const blanks = monthStart.getDay();
+    for(let i=0;i<blanks;i++) grid.appendChild(document.createElement('div'));
+
+    const days = monthEnd.getDate();
+    for(let d=1; d<=days; d++){
+      const cell = document.createElement('div');
+      cell.className='cal-cell';
+      const dateLabel = document.createElement('div');
+      dateLabel.className='date';
+      dateLabel.textContent = d;
+      cell.appendChild(dateLabel);
+
+      const dots = document.createElement('div'); dots.className='dotrow';
+      const dateStr = new Date(monthStart.getFullYear(), monthStart.getMonth(), d).toISOString().slice(0,10);
+
+      tasks.filter(t=>t.dueDate===dateStr).forEach(t=>{
+        const dot = document.createElement('span');
+        dot.className = 'dot ' + (t.status==='completed'?'completed':(t.status==='in-progress'?'inprogress':'pending'));
+        dot.title = `${t.title} — ${t.status}`;
+        dots.appendChild(dot);
+      });
+
+      cell.appendChild(dots);
+      grid.appendChild(cell);
+    }w
+  }
+
+  // ===== Events =====
+  $('#task-form').addEventListener('submit', e=>{
+    e.preventDefault();
+    const id = $('#task-id').value.trim();
+    const title = $('#title').value.trim();
+    const description = $('#description').value.trim();
+    const due = $('#deadline').value;
+    const status = $('#status').value;
+    if(!title || !due){ alert('Please provide a title and deadline.'); return; }
+
+    if(id){
+      const idx = tasks.findIndex(t=>t.id===id);
+      if(idx>-1){ tasks[idx] = {...tasks[idx], title, description, dueDate: due, status }; }
+      $('#form-title').textContent = 'Add Task';
+    } else {
+      const newTask = { id: cryptoRandomId(), title, description, dueDate: due, status, createdAt: Date.now() };
+      tasks.push(newTask);
+    }
+    saveTasks();
+    resetForm();
+    render();
+    // If we are on calendar view, keep it updated
+    renderCalendar();
+  });
+
+  $('#reset-btn').addEventListener('click', ()=>{ resetForm(); });
+
+  function resetForm(){
+    $('#task-id').value='';
+    $('#title').value='';
+    $('#description').value='';
+    $('#deadline').value='';
+    $('#status').value='pending';
+    $('#form-title').textContent='Add Task';
+    $('#save-btn').textContent='Save Task';
+  }
+
+  $('#list-view').addEventListener('change', e=>{
+    const sel = e.target;
+    if(sel.matches('select[data-action="status"]')){
+      const id = sel.getAttribute('data-id');
+      const t = tasks.find(x=>x.id===id);
+      if(t){ t.status = sel.value; saveTasks(); render(); }
+    }
+  });
+
+  $('#list-view').addEventListener('click', e=>{
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    const id = btn.getAttribute('data-id');
+    const action = btn.getAttribute('data-action');
+    if(action==='delete'){
+      if(confirm('Delete this task?')){ tasks = tasks.filter(t=>t.id!==id); saveTasks(); render(); }
+    } else if(action==='edit'){
+      const t = tasks.find(x=>x.id===id); if(!t) return;
+      $('#task-id').value = t.id;
+      $('#title').value = t.title;
+      $('#description').value = t.description||'';
+      $('#deadline').value = t.dueDate||'';
+      $('#status').value = t.status;
+      $('#form-title').textContent = 'Edit Task';
+      $('#save-btn').textContent = 'Update Task';
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+  });
+
+  $('#filter-status').addEventListener('change', e=>{ filters.status = e.target.value; renderList(); });
+  $('#sort-by').addEventListener('change', e=>{ filters.sort = e.target.value; renderList(); });
+
+  // View toggles
+  $('#btn-list').addEventListener('click', ()=>{
+    $('#btn-list').setAttribute('aria-pressed','true');
+    $('#btn-calendar').setAttribute('aria-pressed','false');
+    $('#list-view').hidden = false;
+    $('#calendar-view').hidden = true;
+    renderList();
+  });
+  $('#btn-calendar').addEventListener('click', ()=>{
+    $('#btn-list').setAttribute('aria-pressed','false');
+    $('#btn-calendar').setAttribute('aria-pressed','true');
+    $('#list-view').hidden = true;
+    $('#calendar-view').hidden = false;
+    renderCalendar();
+  });
+  $('#prev-month').addEventListener('click', ()=>{ calCursor.setMonth(calCursor.getMonth()-1); renderCalendar(); });
+  $('#next-month').addEventListener('click', ()=>{ calCursor.setMonth(calCursor.getMonth()+1); renderCalendar(); });
+
+  // ===== Alerts for overdue (Advanced Feature) =====
+  function maybeAlertOverdue(){
+    const shown = sessionStorage.getItem(ALERT_FLAG);
+    const overdue = tasks.filter(isOverdue);
+    if(overdue.length>0 && !shown){
+      const names = overdue.slice(0,5).map(t=>`• ${t.title}`).join('\n');
+      alert(`You have ${overdue.length} overdue task(s).\n${names}${overdue.length>5?'\n…':''}`);
+      sessionStorage.setItem(ALERT_FLAG,'1');
+    }
+  }
+  // Re-check periodically (won't alert again this session)
+  setInterval(()=>{ maybeAlertOverdue(); renderKPIs(); }, 60*1000);
+
+  // ===== Helpers =====
+  function escapeHtml(s){
+    return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+  }
+  function cryptoRandomId(){
+    const s = crypto.getRandomValues(new Uint32Array(2));
+    return 't-' + s[0].toString(36) + s[1].toString(36);
+  }
+
+  // ===== Boot =====
+  (function init(){
+    // Set default date to today for convenience
+    $('#deadline').value = todayISO();
+    render();
+  })();
+  </script>
+</body>
+</html>
